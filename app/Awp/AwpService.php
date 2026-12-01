@@ -322,6 +322,92 @@ class AwpService
         });
     }
 
+    /**
+     * Bentuk teks biasa dari tabelSed() untuk disimpan sebagai snapshot dan dibandingkan.
+     *
+     * @param  Collection<int, array<string, mixed>>  $tabel
+     * @return list<array<string, mixed>>
+     */
+    public function ringkas(Collection $tabel): array
+    {
+        return $tabel->map(fn (array $t) => [
+            'label' => $t['tema']->label,
+            'judul_awp' => $t['tema']->judul_awp,
+            'pic' => $t['pic'],
+            'diubah_pada' => $t['tema']->awp_diubah_pada?->toIso8601String(),
+            'diubah_oleh' => $t['tema']->pengubahAwp?->name,
+            'belum' => $t['belum'],
+            'baris' => $t['baris']->map(fn (array $r) => [
+                'no' => $r['no'],
+                'kategori' => $r['kategori'],
+                'nama' => $r['nama'],
+                'deskripsi' => $r['deskripsi'],
+                'hasil' => $r['hasil'],
+                'strategi' => $r['strategi'],
+                'sub' => $r['sub'],
+                'eopo' => $r['eopo'],
+                'grup' => $r['grup']->map(fn ($g) => [
+                    'judul' => $g['judul'],
+                    'marker' => $g['marker']->map(fn ($m) => ['periode' => $m->periode, 'teks' => $m->teks])->values()->all(),
+                ])->values()->all(),
+                'mitra' => $r['mitra'],
+                'g' => $r['g'], 'd' => $r['d'], 'si' => $r['si'], 'cc' => $r['cc'],
+            ])->values()->all(),
+        ])->values()->all();
+    }
+
+    /** Kolom yang dibandingkan dan label tampilannya. */
+    public const KOLOM_BANDING = [
+        'nama' => 'Activity Name', 'deskripsi' => 'Activity Description', 'hasil' => 'Hasil yang diharapkan',
+        'strategi' => 'Strategi', 'sub' => 'Daftar Sub-Kegiatan', 'eopo' => 'EOPO & IO', 'grup' => 'Progress Markers',
+        'mitra' => 'External Partners', 'g' => 'G', 'd' => 'D', 'si' => 'SI', 'cc' => 'CC',
+    ];
+
+    /**
+     * Perbedaan antara dua hasil ringkas(): per tema dan kategori, kolom mana yang berubah (lama -> baru).
+     *
+     * @param  list<array<string, mixed>>  $lama
+     * @param  list<array<string, mixed>>  $baru
+     * @return list<array{tema:string, baris:list<array{no:int, kategori:string, beda:list<array{kolom:string, lama:string, baru:string}>}>}>
+     */
+    public function bandingkan(array $lama, array $baru): array
+    {
+        $hasil = [];
+        foreach ($baru as $i => $tb) {
+            $ta = $lama[$i] ?? ['baris' => []];
+            $barisBeda = [];
+            foreach ($tb['baris'] as $j => $rb) {
+                $ra = $ta['baris'][$j] ?? null;
+                $beda = [];
+                foreach (self::KOLOM_BANDING as $kunci => $label) {
+                    $va = $this->teksKolom($ra[$kunci] ?? null, $kunci);
+                    $vb = $this->teksKolom($rb[$kunci], $kunci);
+                    if ($va !== $vb) {
+                        $beda[] = ['kolom' => $label, 'lama' => $va, 'baru' => $vb];
+                    }
+                }
+                if ($beda) {
+                    $barisBeda[] = ['no' => $rb['no'], 'kategori' => $rb['kategori'], 'beda' => $beda];
+                }
+            }
+            if ($barisBeda) {
+                $hasil[] = ['tema' => $tb['label'], 'baris' => $barisBeda];
+            }
+        }
+
+        return $hasil;
+    }
+
+    private function teksKolom(mixed $nilai, string $kunci): string
+    {
+        return match ($kunci) {
+            'grup' => collect($nilai ?? [])->map(fn ($g) => $g['judul'].': '.collect($g['marker'])
+                ->map(fn ($m) => ($m['periode'] ? $m['periode'].': ' : '').$m['teks'])->implode(' | '))->implode(' || ') ?: '-',
+            'g', 'd', 'si', 'cc' => $nilai ? 'M/T: '.$nilai : '-',
+            default => is_array($nilai) ? (implode('; ', $nilai) ?: '-') : ((string) $nilai ?: '-'),
+        };
+    }
+
     /** Label marker untuk CSV: "Periode: teks". */
     public static function teksMarker(Marker $m): string
     {

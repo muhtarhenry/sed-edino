@@ -12,6 +12,7 @@ use App\Models\Mitra;
 use App\Models\Strategi;
 use App\Models\TahunFiskal;
 use App\Models\Tema;
+use App\Support\SalinTahunFiskal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,7 @@ class AcuanController extends Controller
 
         return view('acuan', [
             'fy' => $fy,
+            'daftarFy' => TahunFiskal::withCount('tema as tema_count')->orderBy('mulai')->get(),
             'strategi' => Strategi::orderBy('urutan')->get(),
             'strategiDipakai' => DB::table('awp_baris_strategi')->distinct()->pluck('strategi_id')->flip(),
             'eopo' => EopoIo::orderBy('urutan')->get(),
@@ -50,6 +52,51 @@ class AcuanController extends Controller
             'kelompok' => MarkerKelompok::fyAktif()->with('marker')->orderBy('urutan')->get(),
             'markerDipakai' => DB::table('awp_baris_marker')->distinct()->pluck('marker_id')->flip(),
         ]);
+    }
+
+    /* ---------- tahun fiskal ---------- */
+
+    public function fyBaru(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'kode' => ['required', 'string', 'max:10', 'unique:tahun_fiskal,kode'],
+            'mulai' => ['required', 'date'],
+            'selesai' => ['required', 'date', 'after:mulai'],
+            'salin_dari' => ['nullable', 'integer', 'exists:tahun_fiskal,id'],
+        ]);
+        $fy = DB::transaction(function () use ($data) {
+            $fy = TahunFiskal::create(['kode' => $data['kode'], 'mulai' => $data['mulai'], 'selesai' => $data['selesai'], 'aktif' => false]);
+            if (! empty($data['salin_dari'])) {
+                (new SalinTahunFiskal)->jalankan(TahunFiskal::findOrFail($data['salin_dari']), $fy);
+            }
+
+            return $fy;
+        });
+
+        return $this->kembali('fy')->with('pesan', "Tahun fiskal {$fy->kode} dibuat".(! empty($data['salin_dari']) ? ' dengan acuan salinan.' : '. Belum ada tema; salin acuan dari tahun sebelumnya atau isi dulu.'));
+    }
+
+    public function fyAktifkan(TahunFiskal $fy): RedirectResponse
+    {
+        if ($fy->aktif) {
+            return $this->kembali('fy')->with('pesan', "{$fy->kode} sudah aktif.");
+        }
+        if (! Tema::where('fy_id', $fy->id)->exists()) {
+            return $this->kembali('fy')->with('galat', "{$fy->kode} belum punya tema. Salin acuan dari tahun sebelumnya dulu.");
+        }
+        $perlu = DB::transaction(function () use ($fy) {
+            TahunFiskal::where('aktif', true)->update(['aktif' => false]);
+            $fy->update(['aktif' => true]);
+            TahunFiskal::lupakan();
+
+            return SalinTahunFiskal::tugaskanUlang($fy);
+        });
+        $pesan = "{$fy->kode} sekarang aktif. Spesialis dihubungkan ke tema dengan kode yang sama.";
+        if ($perlu) {
+            $pesan .= ' Perlu ditugaskan ulang di Pengguna: '.implode(', ', $perlu).'.';
+        }
+
+        return $this->kembali('fy')->with('pesan', $pesan);
     }
 
     /* ---------- acuan program ---------- */

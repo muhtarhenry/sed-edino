@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Awp\AwpService;
+use App\Models\TahunFiskal;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -13,7 +14,12 @@ class AwpSedController extends Controller
 
     public function index(): View
     {
-        return view('awp', ['tabel' => $this->awp->tabelSed()]);
+        $fy = TahunFiskal::aktif();
+
+        return view('awp', [
+            'tabel' => $this->awp->ringkas($this->awp->tabelSed()),
+            'semester' => $fy->labelSemester(now()->timezone(config('app.zona_tampil'))),
+        ]);
     }
 
     public function csv(): StreamedResponse

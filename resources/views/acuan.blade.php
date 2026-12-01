@@ -8,9 +8,48 @@
 <main>
   @include('pesan')
   <nav class="toc noprint">
-    <b>Acuan program:</b> <a href="#strategi">Strategi</a> · <a href="#eopo">EOPO dan IO</a> · <a href="#mitra">Mitra</a> · <a href="#level">Level marker</a>
+    <b>Tahun fiskal:</b> <a href="#fy">Kelola tahun fiskal</a>
+    &nbsp;|&nbsp; <b>Acuan program:</b> <a href="#strategi">Strategi</a> · <a href="#eopo">EOPO dan IO</a> · <a href="#mitra">Mitra</a> · <a href="#level">Level marker</a>
     &nbsp;|&nbsp; <b>Acuan {{ $fy->label() }}:</b> <a href="#kategori">Kategori kegiatan</a> · <a href="#tema">Tema</a> · <a href="#marker">Outcome Area dan marker</a> · <a href="#pemetaan">Pemetaan tema ke marker</a>
   </nav>
+
+  {{-- TAHUN FISKAL --}}
+  <section id="fy" class="acuan">
+    <h2 class="bagian">Tahun fiskal</h2>
+    <p class="hint">Hanya satu tahun fiskal yang aktif; spesialis menyusun tema tahun aktif. Tahun baru dibuat kosong atau disalin dari tahun sebelumnya (kategori, Outcome Area, marker, tema, dan pemetaannya; isian AWP tidak ikut). Saat diaktifkan, spesialis dihubungkan ke tema dengan kode yang sama.</p>
+    <div class="tablewrap"><table class="plain">
+      <thead><tr><th>Kode</th><th>Periode</th><th>Tema</th><th>Status</th><th style="width:160px"></th></tr></thead>
+      <tbody>
+      @foreach ($daftarFy as $f)
+        <tr>
+          <td>{{ $f->kode }}</td>
+          <td>{{ $f->label() }}</td>
+          <td>{{ $f->tema_count }}</td>
+          <td>{{ $f->aktif ? 'Aktif' : 'Tidak aktif' }}</td>
+          <td>
+            @unless ($f->aktif)
+              <form method="post" action="{{ route('acuan.fy.aktif', $f) }}">@csrf @method('put')<button class="btn" type="submit">Jadikan aktif</button></form>
+            @endunless
+          </td>
+        </tr>
+      @endforeach
+      </tbody>
+    </table></div>
+
+    <form class="form card-form" method="post" action="{{ route('acuan.fy.baru') }}">
+      @csrf
+      <h4>Tambah tahun fiskal</h4>
+      <label>Kode</label><input type="text" name="kode" required maxlength="10" placeholder="mis. FY4">
+      <label>Mulai</label><input type="date" name="mulai" required>
+      <label>Selesai</label><input type="date" name="selesai" required>
+      <label>Salin acuan dari</label>
+      <select name="salin_dari">
+        <option value="">Kosong (tanpa acuan)</option>
+        @foreach ($daftarFy as $f)<option value="{{ $f->id }}" @selected($f->aktif)>{{ $f->kode }}{{ $f->aktif ? ' (aktif)' : '' }}</option>@endforeach
+      </select>
+      <div><button class="btn" type="submit"><x-ikon nama="simpan" /> Tambah</button></div>
+    </form>
+  </section>
 
   <h2 class="bagian">Acuan program <small>berlaku tetap</small></h2>
 

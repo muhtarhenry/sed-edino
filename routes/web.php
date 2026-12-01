@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AcuanController;
 use App\Http\Controllers\AwpSedController;
+use App\Http\Controllers\AwpSnapshotController;
 use App\Http\Controllers\MasukanController;
 use App\Http\Controllers\MasukController;
 use App\Http\Controllers\PenggunaController;
@@ -37,7 +38,14 @@ Route::middleware(['auth', 'aktif'])->group(function () {
         Route::get('/masukan/ekspor', [MasukanController::class, 'ekspor'])->name('masukan.ekspor');
         Route::put('/masukan/{masukan}', [MasukanController::class, 'status'])->name('masukan.status');
 
+        Route::get('/awp/snapshot', [AwpSnapshotController::class, 'index'])->name('awp.snapshot');
+        Route::post('/awp/snapshot', [AwpSnapshotController::class, 'simpan'])->name('awp.snapshot.simpan');
+        Route::get('/awp/snapshot/banding', [AwpSnapshotController::class, 'banding'])->name('awp.snapshot.banding');
+        Route::get('/awp/snapshot/{snapshot}', [AwpSnapshotController::class, 'tampil'])->name('awp.snapshot.tampil');
+
         Route::get('/acuan', [AcuanController::class, 'index'])->name('acuan');
+        Route::post('/acuan/fy', [AcuanController::class, 'fyBaru'])->name('acuan.fy.baru');
+        Route::put('/acuan/fy/{fy}/aktif', [AcuanController::class, 'fyAktifkan'])->name('acuan.fy.aktif');
         Route::put('/acuan/strategi/{strategi}', [AcuanController::class, 'strategi'])->name('acuan.strategi');
         Route::post('/acuan/strategi', [AcuanController::class, 'strategiBaru'])->name('acuan.strategi.baru');
         Route::put('/acuan/level/{level}', [AcuanController::class, 'level'])->name('acuan.level');
