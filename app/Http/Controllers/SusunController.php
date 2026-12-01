@@ -24,6 +24,7 @@ class SusunController extends Controller
             'tetap' => ! $request->user()->isSuperAdmin(),
             'boot' => [
                 'acuan' => $this->awp->acuanSusun($temaBoleh),
+                'sub' => AwpService::pilihanSub(TahunFiskal::aktif()),
                 'tetap' => ! $request->user()->isSuperAdmin(),
                 'url' => url('/susun/tema'),
             ],

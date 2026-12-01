@@ -94,7 +94,11 @@ class AwpService
                 'eopo' => $b->eopo->pluck('id')->values(),
                 'markers' => $b->marker->pluck('id')->values(),
                 'mitra' => $b->mitra->pluck('nama')->values()->all() ?: [''],
-                'sub' => $b->subKegiatan->map(fn ($s) => ['id' => $s->id, 'nama' => $s->nama])->values(),
+                'sub' => $b->subKegiatan->map(fn ($s) => [
+                    'id' => $s->id, 'nama' => $s->nama, 'tipe' => $s->tipe, 'status' => $s->status,
+                    'rencana' => $s->bulan_rencana ? substr((string) $s->bulan_rencana, 0, 7) : null,
+                    'realisasi' => $s->bulan_realisasi ? substr((string) $s->bulan_realisasi, 0, 7) : null,
+                ])->values(),
                 'g' => $b->g, 'd' => $b->d, 'si' => $b->si, 'cc' => $b->cc,
             ])->values(),
             'diubah_pada' => $tema->awp_diubah_pada?->toIso8601String(),
@@ -117,6 +121,7 @@ class AwpService
     public function simpan(Tema $tema, array $masuk, User $oleh): array
     {
         $this->pastikanBaris($tema);
+        $fy = TahunFiskal::findOrFail($tema->fy_id);
         $baris = $tema->baris()->with(['kategori.strategi:id', 'strategi:id', 'eopo:id', 'marker:id', 'mitra', 'subKegiatan'])->get()
             ->keyBy('kategori_kegiatan_id');
         $stratAktif = Strategi::where('aktif', true)->pluck('id')->all();
@@ -151,7 +156,7 @@ class AwpService
                 'eopo' => $this->idSah($r['eopo'] ?? null, $eoBoleh),
                 'marker' => $this->idSah($r['markers'] ?? null, $mkBoleh),
                 'mitra' => $this->namaMitra($r['mitra'] ?? null),
-                'sub' => $this->subBersih($r['sub'] ?? null),
+                'sub' => $this->subBersih($r['sub'] ?? null, $fy),
                 'mt' => $mt,
             ];
         }
@@ -221,22 +226,59 @@ class AwpService
         return $hasil;
     }
 
-    /** @return list<array{id:?int, k:?string, nama:string}> */
-    private function subBersih(mixed $daftar): array
+    /**
+     * Pilihan rincian sub-kegiatan untuk tahun fiskal ini: tipe, status, dan 12 bulan (nilai "Y-m").
+     *
+     * @return array{tipe:array<string,string>, status:array<string,string>, bulan:list<array{nilai:string, label:string}>}
+     */
+    public static function pilihanSub(TahunFiskal $fy): array
     {
+        $bulan = [];
+        $awal = $fy->mulai->copy()->startOfMonth();
+        for ($i = 0; $i < 12; $i++) {
+            $b = $awal->copy()->addMonths($i);
+            $bulan[] = ['nilai' => $b->format('Y-m'), 'label' => $b->translatedFormat('M Y')];
+        }
+
+        return ['tipe' => SubKegiatan::TIPE, 'status' => SubKegiatan::STATUS, 'bulan' => $bulan];
+    }
+
+    /**
+     * @return list<array{id:?int, k:?string, nama:string, tipe:?string, status:?string, rencana:?string, realisasi:?string}>
+     */
+    private function subBersih(mixed $daftar, TahunFiskal $fy): array
+    {
+        $bulanSah = array_column(self::pilihanSub($fy)['bulan'], 'nilai');
+        $bulan = fn ($v) => is_string($v) && in_array($v, $bulanSah, true) ? $v.'-01' : null;
+
         $hasil = [];
         foreach (array_slice(is_array($daftar) ? $daftar : [], 0, self::SUB_MAKS) as $s) {
             if (! is_array($s)) {
                 continue;
             }
+            $tipe = is_string($s['tipe'] ?? null) ? $s['tipe'] : null;
+            $status = is_string($s['status'] ?? null) ? $s['status'] : null;
             $hasil[] = [
                 'id' => is_int($s['id'] ?? null) ? $s['id'] : null,
                 'k' => is_string($s['k'] ?? null) ? mb_substr($s['k'], 0, 40) : null,
                 'nama' => mb_substr(trim(preg_replace('/\s+/u', ' ', (string) (is_scalar($s['nama'] ?? null) ? $s['nama'] : ''))), 0, self::SUB_PANJANG),
+                'tipe' => array_key_exists($tipe, SubKegiatan::TIPE) ? $tipe : null,
+                'status' => array_key_exists($status, SubKegiatan::STATUS) ? $status : null,
+                'rencana' => $bulan($s['rencana'] ?? null),
+                'realisasi' => $bulan($s['realisasi'] ?? null),
             ];
         }
 
         return $hasil;
+    }
+
+    /** @return array{tipe:?string, status:?string, bulan_rencana:?string, bulan_realisasi:?string} */
+    private function rincianSub(array $s): array
+    {
+        return [
+            'tipe' => $s['tipe'], 'status' => $s['status'],
+            'bulan_rencana' => $s['rencana'], 'bulan_realisasi' => $s['realisasi'],
+        ];
     }
 
     /**
@@ -254,7 +296,7 @@ class AwpService
         foreach ($daftar as $i => $s) {
             $sub = $s['id'] !== null ? $lama->get($s['id']) : null;
             if ($sub) {
-                $sub->fill(['nama' => $s['nama'], 'urutan' => $i + 1]);
+                $sub->fill(['nama' => $s['nama'], 'urutan' => $i + 1] + $this->rincianSub($s));
                 if ($sub->isDirty()) {
                     $sub->diubah_oleh = $oleh->id;
                     $sub->save();
@@ -264,7 +306,7 @@ class AwpService
 
                 continue;
             }
-            $sub = SubKegiatan::create(['awp_baris_id' => $b->id, 'nama' => $s['nama'], 'urutan' => $i + 1, 'diubah_oleh' => $oleh->id]);
+            $sub = SubKegiatan::create(['awp_baris_id' => $b->id, 'nama' => $s['nama'], 'urutan' => $i + 1, 'diubah_oleh' => $oleh->id] + $this->rincianSub($s));
             $dipakai[] = $sub->id;
             if ($s['k'] !== null) {
                 $baru[$s['k']] = $sub->id;

@@ -36,7 +36,7 @@ async function doSave() {
   saving = true; pending = false;
   const payload = { baris: KAT.map(k => { const r = rows[k.id]; return {
     kategori: k.id, strategi: ids(r.strategi), eopo: ids(r.eopo), markers: ids(r.markers), mitra: r.mitra,
-    sub: r.sub.map(s => ({ id: s.id, k: s.id ? null : s.k, nama: s.nama })), g: r.g, d: r.d, si: r.si, cc: r.cc,
+    sub: r.sub.map(s => ({ id: s.id, k: s.id ? null : s.k, nama: s.nama, tipe: s.tipe || null, status: s.status || null, rencana: s.rencana || null, realisasi: s.realisasi || null })), g: r.g, d: r.d, si: r.si, cc: r.cc,
   }; }) };
   try {
     const r = await fetch(SED.url + "/" + theme, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-TOKEN": CSRF }, body: JSON.stringify(payload), credentials: "same-origin" });
@@ -68,7 +68,8 @@ async function loadTheme() {
       if (!rows[b.kategori]) return;
       const set = (arr) => { const o = {}; (arr || []).forEach(id => { o[id] = true; }); return o; };
       rows[b.kategori] = { strategi: set(b.strategi), eopo: set(b.eopo), markers: set(b.markers),
-        mitra: (b.mitra && b.mitra.length) ? b.mitra : [""], sub: (b.sub || []).map(s => ({ id: s.id, k: null, nama: s.nama })),
+        mitra: (b.mitra && b.mitra.length) ? b.mitra : [""],
+        sub: (b.sub || []).map(s => ({ id: s.id, k: null, nama: s.nama, tipe: s.tipe, status: s.status, rencana: s.rencana, realisasi: s.realisasi })),
         g: b.g, d: b.d, si: b.si, cc: b.cc };
     });
     loaded = true; setStatus(j.diubah_pada ? "Dimuat dari database" : "Belum ada isian untuk tema ini");
@@ -101,10 +102,31 @@ function cellName(k, i, r, th) {
     boleh.map(s => opsi("strategi", k.id, s.id, !!r.strategi[s.id], esc(s.label))).join("") + `</div>` +
     (ids(r.strategi).length ? "" : `<div class="peringatan">Pilih minimal satu strategi.</div>`);
 }
+/* Rincian sub-kegiatan: tersembunyi sampai dibuka, supaya isian kasar (hanya nama) tetap ringkas. */
+const BULAN = SED.sub.bulan.map(b => [b.nilai, b.label]);
+const NAMA_TIPE = SED.sub.tipe, NAMA_STATUS = SED.sub.status;
+const LABEL_BULAN = Object.fromEntries(BULAN);
+function pilihSub(kat, i, f, label, opts, cur, ph) {
+  return `<label class="rinc"><span>${esc(label)}</span><select data-kind="subf" data-kat="${kat}" data-idx="${i}" data-f="${f}" aria-label="${esc(label)} sub-kegiatan ${i + 1}">` +
+    `<option value="">${ph}</option>` + opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? " selected" : ""}>${esc(l)}</option>`).join("") + `</select></label>`;
+}
+function ringkasSub(s) {
+  const bagian = [];
+  if (s.tipe) bagian.push(NAMA_TIPE[s.tipe]);
+  if (s.status) bagian.push(NAMA_STATUS[s.status]);
+  if (s.rencana) bagian.push("rencana " + LABEL_BULAN[s.rencana]);
+  if (s.realisasi) bagian.push("realisasi " + LABEL_BULAN[s.realisasi]);
+  return bagian.length ? bagian.join(" · ") : "belum dirinci";
+}
 function cellDesc(k, r, th) {
   const subs = r.sub.map((s, i) =>
     `<div class="partner"><input type="text" maxlength="255" placeholder="Nama sub-kegiatan" aria-label="Sub-kegiatan ${i + 1}" data-kind="sub" data-kat="${k.id}" data-idx="${i}" value="${esc(s.nama)}">` +
-    `<button type="button" data-act="delsub" data-kat="${k.id}" data-idx="${i}" aria-label="Hapus sub-kegiatan ${i + 1}">×</button></div>`).join("");
+    `<button type="button" data-act="delsub" data-kat="${k.id}" data-idx="${i}" aria-label="Hapus sub-kegiatan ${i + 1}">×</button></div>` +
+    `<details class="rincian"><summary>Rincian: ${esc(ringkasSub(s))}</summary>` +
+    pilihSub(k.id, i, "tipe", "Tipe", Object.entries(NAMA_TIPE), s.tipe, "–") +
+    pilihSub(k.id, i, "status", "Status", Object.entries(NAMA_STATUS), s.status, "–") +
+    pilihSub(k.id, i, "rencana", "Bulan rencana", BULAN, s.rencana, "–") +
+    pilihSub(k.id, i, "realisasi", "Bulan realisasi", BULAN, s.realisasi, "–") + `</details>`).join("");
   return `<p class="desk">${esc(fill(k.deskripsi, th))}</p>` +
     `<div class="sublbl">Hasil yang diharapkan:</div><p class="desk">${esc(fill(k.hasil, th))}</p>` +
     `<div class="sublbl">Daftar Sub-Kegiatan:</div>${subs}` +
@@ -164,6 +186,10 @@ $("tbody").addEventListener("change", (e) => {
     }
   } else if (kind === "mt") {
     r[t.dataset.f] = t.value || null; t.classList.toggle("on", !!t.value);
+  } else if (kind === "subf") {
+    const s = r.sub[Number(t.dataset.idx)]; if (!s) return;
+    s[t.dataset.f] = t.value || null;
+    t.closest("details").querySelector("summary").textContent = "Rincian: " + ringkasSub(s);
   } else return;
   scheduleSave();
 });
@@ -181,7 +207,7 @@ $("tbody").addEventListener("click", (e) => {
   const idx = Number(b.dataset.idx);
   if (b.dataset.act === "addp") { r.mitra.push(""); scheduleSave(); renderTable(`input[data-kind="mitra"][data-kat="${kat}"][data-idx="${r.mitra.length - 1}"]`); }
   else if (b.dataset.act === "delp") { r.mitra.splice(idx, 1); if (!r.mitra.length) r.mitra.push(""); scheduleSave(); renderTable(); }
-  else if (b.dataset.act === "addsub") { r.sub.push({ id: null, k: "s" + (++seq) + "-" + Date.now(), nama: "" }); scheduleSave(); renderTable(`input[data-kind="sub"][data-kat="${kat}"][data-idx="${r.sub.length - 1}"]`); }
+  else if (b.dataset.act === "addsub") { r.sub.push({ id: null, k: "s" + (++seq) + "-" + Date.now(), nama: "", tipe: null, status: null, rencana: null, realisasi: null }); scheduleSave(); renderTable(`input[data-kind="sub"][data-kat="${kat}"][data-idx="${r.sub.length - 1}"]`); }
   else if (b.dataset.act === "delsub") { r.sub.splice(idx, 1); scheduleSave(); renderTable(); }
 });
 

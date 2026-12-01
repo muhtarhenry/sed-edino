@@ -351,3 +351,16 @@ select.mt.on { color: var(--accent); border-color: var(--accent); }
 ul.daftar { margin: 0; padding-left: 18px; font-size: .84rem; }
 .ro table.awp td { font-size: .84rem; }
 @media print { select.mt { border: 0; appearance: none; } }
+
+/* Rincian sub-kegiatan (Tahap 3) */
+.rincian { margin: 2px 0 8px; font-size: 12px; }
+.rincian > summary { cursor: pointer; color: #066fd1; }
+.rincian .rinc { display: block; margin-top: 4px; }
+.rincian .rinc span { display: block; color: #667; }
+.rincian .rinc select { width: 100
+/* Rincian sub-kegiatan (Tahap 3) */
+.rincian { margin: 2px 0 8px; font-size: 12px; }
+.rincian > summary { cursor: pointer; color: #066fd1; }
+.rincian .rinc { display: block; margin-top: 4px; }
+.rincian .rinc span { display: block; color: #667; }
+.rincian .rinc select { width: 100%; }
