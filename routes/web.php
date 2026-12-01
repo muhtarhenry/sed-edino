@@ -28,8 +28,9 @@ Route::middleware(['auth', 'aktif'])->group(function () {
     Route::get('/awp', [AwpSedController::class, 'index'])->name('awp');
     Route::get('/awp/csv', [AwpSedController::class, 'csv'])->name('awp.csv');
 
-    Route::get('/anggaran/forecast/{tema}', [AnggaranController::class, 'forecast'])->name('anggaran.forecast');
-    Route::post('/anggaran/forecast/{tema}', [AnggaranController::class, 'forecastSimpan'])->name('anggaran.forecast.simpan');
+    Route::get('/anggaran/forecast', [AnggaranController::class, 'forecastIndex'])->name('anggaran.forecast.index');
+    Route::get('/anggaran/forecast/{line}', [AnggaranController::class, 'forecast'])->name('anggaran.forecast');
+    Route::post('/anggaran/forecast/{line}', [AnggaranController::class, 'forecastSimpan'])->name('anggaran.forecast.simpan');
 
     Route::post('/masukan', [MasukanController::class, 'kirim'])->name('masukan.kirim')->middleware('throttle:30,1');
 
@@ -53,9 +54,10 @@ Route::middleware(['auth', 'aktif'])->group(function () {
         Route::post('/anggaran/budget-line', [AnggaranController::class, 'budgetLineSimpan'])->name('anggaran.line.baru');
         Route::put('/anggaran/budget-line/{line}', [AnggaranController::class, 'budgetLineSimpan'])->name('anggaran.line');
         Route::put('/anggaran/pagu-unit', [AnggaranController::class, 'paguUnit'])->name('anggaran.pagu.unit');
-        Route::put('/anggaran/pagu-tema/{tema}', [AnggaranController::class, 'paguTema'])->name('anggaran.pagu.tema');
         Route::get('/anggaran/aktual', [AnggaranController::class, 'aktual'])->name('anggaran.aktual');
         Route::put('/anggaran/aktual', [AnggaranController::class, 'aktualSimpan'])->name('anggaran.aktual.simpan');
+        Route::post('/anggaran/aktual/unggah', [AnggaranController::class, 'aktualUnggah'])->name('anggaran.aktual.unggah');
+        Route::post('/anggaran/aktual/batal', [AnggaranController::class, 'aktualBatal'])->name('anggaran.aktual.batal');
 
         Route::get('/acuan', [AcuanController::class, 'index'])->name('acuan');
         Route::post('/acuan/fy', [AcuanController::class, 'fyBaru'])->name('acuan.fy.baru');

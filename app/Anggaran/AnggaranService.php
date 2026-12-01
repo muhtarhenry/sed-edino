@@ -32,41 +32,22 @@ class AnggaranService
     }
 
     /**
-     * Ringkasan untuk Super Admin dalam AUD. Forecast (IDR) dikonversi memakai kurs di setiap baris, sehingga angka
-     * laporan lama tidak berubah ketika kurs baru berlaku. Aktual sudah dalam AUD.
+     * Ringkasan untuk Super Admin dalam AUD. Pagu ada pada kode budget (budget line); tema dari PIC kode budget.
+     * Forecast (IDR) dikonversi memakai kurs di setiap baris; aktual sudah dalam AUD.
      */
     public function ringkasan(TahunFiskal $fy): array
     {
         $kurs = Kurs::terkini();
         $bulanSah = self::bulanFy($fy);
 
-        $forecastPerSub = ForecastAnggaran::query()
-            ->whereHas('budgetLine', fn ($q) => $q->where('fy_id', $fy->id))
-            ->select('sub_kegiatan_id', DB::raw('SUM(jumlah_idr / kurs_idr_per_aud) as total'))
-            ->groupBy('sub_kegiatan_id')->pluck('total', 'sub_kegiatan_id');
+        $forecastPerLine = ForecastAnggaran::select('budget_line_id', DB::raw('SUM(jumlah_idr / kurs_idr_per_aud) as total'))
+            ->groupBy('budget_line_id')->pluck('total', 'budget_line_id');
+        $aktualPerLine = AktualAnggaran::select('budget_line_id', DB::raw('SUM(jumlah_aud) as total'))
+            ->groupBy('budget_line_id')->pluck('total', 'budget_line_id');
 
-        $temaRows = Tema::where('fy_id', $fy->id)->orderBy('urutan')->with('baris.subKegiatan')->get()->map(function (Tema $t) use ($forecastPerSub) {
-            $forecastAud = 0.0;
-            foreach ($t->baris as $b) {
-                foreach ($b->subKegiatan as $s) {
-                    $forecastAud += (float) ($forecastPerSub[$s->id] ?? 0);
-                }
-            }
-            $forecastAud = round($forecastAud, 2);
+        $lines = BudgetLine::where('fy_id', $fy->id)->with('pic.tema')->urutKode()->get();
 
-            return [
-                'id' => $t->id,
-                'tema' => $t->label,
-                'pagu_aud' => $t->pagu_aud,
-                'forecast_aud' => $forecastAud,
-                'selisih_aud' => $t->pagu_aud !== null ? round($t->pagu_aud - $forecastAud, 2) : null,
-            ];
-        })->values()->all();
-
-        $forecastPerLine = ForecastAnggaran::select('budget_line_id', DB::raw('SUM(jumlah_idr / kurs_idr_per_aud) as total'))->groupBy('budget_line_id')->pluck('total', 'budget_line_id');
-        $aktualPerLine = AktualAnggaran::select('budget_line_id', DB::raw('SUM(jumlah_aud) as total'))->groupBy('budget_line_id')->pluck('total', 'budget_line_id');
-
-        $lineRows = BudgetLine::where('fy_id', $fy->id)->with('pic')->orderBy('nama')->get()->map(function (BudgetLine $l) use ($forecastPerLine, $aktualPerLine) {
+        $lineRows = $lines->map(function (BudgetLine $l) use ($forecastPerLine, $aktualPerLine) {
             $anggaran = $l->anggaran_aud;
             $tertaut = round((float) ($forecastPerLine[$l->id] ?? 0), 2);
             $aktual = round((float) ($aktualPerLine[$l->id] ?? 0), 2);
@@ -75,8 +56,9 @@ class AnggaranService
                 'id' => $l->id,
                 'nama' => $l->nama,
                 'kode' => $l->kode,
+                'tema' => $l->tema()?->label,
                 'pemilik' => BudgetLine::PEMILIK[$l->pemilik] ?? $l->pemilik,
-                'pic' => $l->pic?->name,
+                'pic' => $l->namaPic(),
                 'aktif' => $l->aktif,
                 'anggaran_aud' => $anggaran,
                 'forecast_aud' => $tertaut,
@@ -86,10 +68,28 @@ class AnggaranService
             ];
         })->values()->all();
 
+        $temaRows = Tema::where('fy_id', $fy->id)->orderBy('urutan')->get()->map(function (Tema $t) use ($lines, $forecastPerLine) {
+            $milik = $lines->filter(fn (BudgetLine $l) => $l->tema()?->id === $t->id);
+            $pagu = round((float) $milik->sum('anggaran_aud'), 2);
+            $forecast = round((float) $milik->sum(fn ($l) => $forecastPerLine[$l->id] ?? 0), 2);
+
+            return [
+                'id' => $t->id,
+                'tema' => $t->label,
+                'pic' => $t->spesialis->pluck('name')->implode(', ') ?: null,
+                'jumlah_kode' => $milik->count(),
+                'pagu_aud' => $pagu,
+                'forecast_aud' => $forecast,
+                'selisih_aud' => round($pagu - $forecast, 2),
+            ];
+        })->values()->all();
+
+        $pagusSed = round((float) $lines->where('pemilik', 'sed')->sum('anggaran_aud'), 2);
+
         return [
             'kurs' => $kurs,
             'pagu_unit_aud' => $fy->pagu_unit_aud,
-            'jumlah_pagu_tema_aud' => round(collect($temaRows)->sum(fn ($t) => $t['pagu_aud'] ?? 0), 2),
+            'jumlah_pagu_kode_sed_aud' => $pagusSed,
             'tema' => $temaRows,
             'budget_line' => $lineRows,
             'bulan' => $bulanSah,
@@ -97,51 +97,79 @@ class AnggaranService
     }
 
     /**
-     * Simpan forecast satu tema: daftar baris (sub-kegiatan, budget line, dan jumlah per bulan dalam IDR).
-     * Forecast lama milik sub-kegiatan tema ini diganti seluruhnya.
+     * Forecast satu kode budget: satu baris per sub-kegiatan di tema PIC-nya, kolom per bulan (IDR).
      *
-     * @param  list<array{sub:int, line:int, bulan:array<string, mixed>}>  $baris
+     * @return array{subs: \Illuminate\Support\Collection, nilai: array<int, array<string, float>>}
      */
-    public function simpanForecast(Tema $tema, array $baris): void
+    public function forecastKode(BudgetLine $line): array
     {
-        $fy = TahunFiskal::findOrFail($tema->fy_id);
-        $subTema = $tema->baris()->with('subKegiatan:id,awp_baris_id')->get()->flatMap->subKegiatan->pluck('id')->all();
+        $subs = $this->subTema($line);
+        $nilai = [];
+        ForecastAnggaran::where('budget_line_id', $line->id)->whereIn('sub_kegiatan_id', $subs->pluck('id'))->get()
+            ->each(function (ForecastAnggaran $f) use (&$nilai) {
+                $nilai[$f->sub_kegiatan_id][$f->bulan->format('Y-m')] = (float) $f->jumlah_idr;
+            });
+
+        return ['subs' => $subs, 'nilai' => $nilai];
+    }
+
+    /**
+     * Simpan forecast satu kode budget. $nilai = [sub_id => [Y-m => jumlah IDR]]. Hanya baris kode ini
+     * untuk sub-kegiatan tema PIC yang diganti. Baris yang jumlahnya tidak berubah mempertahankan kursnya.
+     *
+     * @param  array<int|string, array<string, mixed>>  $nilai
+     */
+    public function simpanForecastKode(BudgetLine $line, array $nilai): void
+    {
+        $fy = TahunFiskal::findOrFail($line->fy_id);
+        $subs = $this->subTema($line)->pluck('id')->all();
         $bulanSah = self::bulanFy($fy);
-        // Budget line yang nonaktif hanya boleh dipertahankan bila sudah dipakai forecast tema ini.
-        $lineSah = BudgetLine::where('fy_id', $fy->id)->where('aktif', true)->pluck('id')
-            ->merge(ForecastAnggaran::whereIn('sub_kegiatan_id', $subTema)->pluck('budget_line_id'))
-            ->unique()->values()->all();
 
         $rows = [];
-        foreach ($baris as $i => $r) {
-            if (! in_array($r['sub'], $subTema, true) || ! in_array($r['line'], $lineSah, true)) {
-                throw ValidationException::withMessages(["baris.$i" => 'Sub-kegiatan atau budget line tidak sah.']);
+        foreach ($nilai as $sub => $per) {
+            if (! in_array((int) $sub, $subs, true)) {
+                throw ValidationException::withMessages(["sub.$sub" => 'Sub-kegiatan bukan bagian dari tema PIC kode budget ini.']);
             }
-            foreach (($r['bulan'] ?? []) as $b => $jumlah) {
+            foreach ((array) $per as $b => $jumlah) {
                 if (! in_array($b, $bulanSah, true)) {
-                    throw ValidationException::withMessages(["baris.$i" => 'Bulan di luar tahun fiskal.']);
+                    throw ValidationException::withMessages(["sub.$sub" => 'Bulan di luar tahun fiskal.']);
+                }
+                if ($jumlah === null || $jumlah === '') {
+                    continue;
                 }
                 if (! is_numeric($jumlah) || (float) $jumlah < 0) {
-                    throw ValidationException::withMessages(["baris.$i" => 'Jumlah harus angka nol atau lebih.']);
+                    throw ValidationException::withMessages(["sub.$sub" => 'Jumlah harus angka nol atau lebih.']);
                 }
                 if ((float) $jumlah > 0) {
-                    $rows[] = ['sub_kegiatan_id' => $r['sub'], 'budget_line_id' => $r['line'], 'bulan' => $b.'-01', 'jumlah_idr' => round((float) $jumlah, 2)];
+                    $rows[] = ['sub_kegiatan_id' => (int) $sub, 'budget_line_id' => $line->id, 'bulan' => $b.'-01', 'jumlah_idr' => round((float) $jumlah, 2)];
                 }
             }
         }
 
         $kursSekarang = Kurs::terkini()?->idr_per_aud;
         if (! $kursSekarang && $rows) {
-            throw ValidationException::withMessages(['baris' => 'Belum ada kurs. Isi kurs di Pengaturan anggaran dulu.']);
+            throw ValidationException::withMessages(['sub' => 'Belum ada kurs. Isi kurs di Pengaturan anggaran dulu.']);
         }
 
-        DB::transaction(function () use ($subTema, $rows, $kursSekarang) {
-            // Baris yang jumlahnya tidak berubah mempertahankan kursnya; baris yang berubah memakai kurs terkini.
-            $lama = ForecastAnggaran::whereIn('sub_kegiatan_id', $subTema)->get()
-                ->mapWithKeys(fn ($f) => [$f->sub_kegiatan_id.'|'.$f->budget_line_id.'|'.$f->bulan->format('Y-m') => $f]);
-            ForecastAnggaran::whereIn('sub_kegiatan_id', $subTema)->delete();
+        $lama = ForecastAnggaran::where('budget_line_id', $line->id)->whereIn('sub_kegiatan_id', $subs)->get()
+            ->mapWithKeys(fn ($f) => [$f->sub_kegiatan_id.'|'.$f->bulan->format('Y-m') => $f]);
+        // Kode budget nonaktif: angka lama boleh dipertahankan, tetapi angka baru atau yang diubah tidak.
+        if (! $line->aktif) {
+            foreach ($rows as $x) {
+                $k = $x['sub_kegiatan_id'].'|'.substr($x['bulan'], 0, 7);
+                if (! $lama->has($k) || (float) $lama[$k]->jumlah_idr !== (float) $x['jumlah_idr']) {
+                    throw ValidationException::withMessages(['sub' => 'Kode budget ini nonaktif, jadi jumlah baru tidak bisa ditambahkan.']);
+                }
+            }
+            if ($lama->count() !== count($rows)) {
+                throw ValidationException::withMessages(['sub' => 'Kode budget ini nonaktif, jadi jumlah tidak bisa dihapus.']);
+            }
+        }
+
+        DB::transaction(function () use ($line, $subs, $rows, $kursSekarang, $lama) {
+            ForecastAnggaran::where('budget_line_id', $line->id)->whereIn('sub_kegiatan_id', $subs)->delete();
             $rows = array_map(function ($x) use ($lama, $kursSekarang) {
-                $k = $x['sub_kegiatan_id'].'|'.$x['budget_line_id'].'|'.substr($x['bulan'], 0, 7);
+                $k = $x['sub_kegiatan_id'].'|'.substr($x['bulan'], 0, 7);
                 $kurs = ($lama->has($k) && (float) $lama[$k]->jumlah_idr === (float) $x['jumlah_idr'])
                     ? (float) $lama[$k]->kurs_idr_per_aud : (float) $kursSekarang;
 
@@ -153,17 +181,14 @@ class AnggaranService
         });
     }
 
-    /** Baris forecast satu tema untuk ditampilkan: sub-kegiatan, budget line, dan jumlah per bulan (IDR). */
-    public function forecastTema(Tema $tema): array
+    /** Sub-kegiatan di tema PIC kode budget (kosong bila kode belum punya PIC). */
+    public function subTema(BudgetLine $line): \Illuminate\Support\Collection
     {
-        $subIds = $tema->baris()->with('subKegiatan:id,awp_baris_id,nama')->get()->flatMap->subKegiatan;
-        $data = ForecastAnggaran::whereIn('sub_kegiatan_id', $subIds->pluck('id'))->get()
-            ->groupBy(fn ($f) => $f->sub_kegiatan_id.'|'.$f->budget_line_id);
+        $tema = $line->tema();
+        if (! $tema) {
+            return collect();
+        }
 
-        return $data->map(fn ($grup) => [
-            'sub' => $grup->first()->sub_kegiatan_id,
-            'line' => $grup->first()->budget_line_id,
-            'bulan' => $grup->mapWithKeys(fn ($f) => [$f->bulan->format('Y-m') => (float) $f->jumlah_idr])->all(),
-        ])->values()->all();
+        return $tema->baris()->with('subKegiatan')->get()->flatMap->subKegiatan->values();
     }
 }

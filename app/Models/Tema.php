@@ -13,7 +13,7 @@ class Tema extends Model
 {
     protected $table = 'tema';
 
-    protected $fillable = ['fy_id', 'kode', 'label', 'frasa', 'judul_awp', 'urutan', 'pagu_aud'];
+    protected $fillable = ['fy_id', 'kode', 'label', 'frasa', 'judul_awp', 'urutan'];
 
     protected function casts(): array
     {
@@ -45,6 +45,11 @@ class Tema extends Model
     public function spesialis(): HasMany
     {
         return $this->hasMany(User::class)->where('aktif', true)->where('peran', User::SPESIALIS)->orderBy('name');
+    }
+
+    public function budgetLine(): HasMany
+    {
+        return $this->hasMany(BudgetLine::class, 'tema_id');
     }
 
     public function baris(): HasMany

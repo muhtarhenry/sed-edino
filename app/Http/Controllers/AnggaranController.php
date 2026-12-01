@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Anggaran\AnggaranService;
+use App\Anggaran\BacaAktualXlsx;
 use App\Models\AktualAnggaran;
 use App\Models\BudgetLine;
 use App\Models\ForecastAnggaran;
@@ -36,7 +37,7 @@ class AnggaranController extends Controller
             'fy' => $fy,
             'kurs' => Kurs::orderByDesc('berlaku_mulai')->get(),
             'kursTerkini' => Kurs::terkini(),
-            'lines' => BudgetLine::where('fy_id', $fy->id)->with('pic')->orderBy('nama')->get(),
+            'lines' => BudgetLine::where('fy_id', $fy->id)->with('pic.tema')->urutKode()->get(),
             'spesialis' => User::where('peran', User::SPESIALIS)->orderBy('name')->get(),
             'tema' => Tema::where('fy_id', $fy->id)->orderBy('urutan')->get(),
         ]);
@@ -62,7 +63,7 @@ class AnggaranController extends Controller
             'kode' => ['nullable', 'string', 'max:40'],
             'pemilik' => ['required', Rule::in(array_keys(BudgetLine::PEMILIK))],
             'anggaran_aud' => ['nullable', 'numeric', 'min:0'],
-            'pic_user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('peran', User::SPESIALIS)],
+            'pic_user_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
         ]);
         $data['aktif'] = $request->boolean('aktif', true);
         $data['fy_id'] = $fy->id;
@@ -73,7 +74,7 @@ class AnggaranController extends Controller
             BudgetLine::create($data);
         }
 
-        return $this->kembali('budget-line')->with('pesan', 'Budget line disimpan.');
+        return $this->kembali('budget-line')->with('pesan', 'Kode budget disimpan.');
     }
 
     public function paguUnit(Request $request): RedirectResponse
@@ -84,52 +85,89 @@ class AnggaranController extends Controller
         return $this->kembali('pagu')->with('pesan', 'Pagu unit disimpan.');
     }
 
-    public function paguTema(Request $request, Tema $tema): RedirectResponse
+    /** Daftar kode budget untuk forecast: Super Admin melihat semua, spesialis hanya kode yang PIC-nya dia. */
+    public function forecastIndex(Request $request): View
     {
-        abort_unless($tema->fy_id === TahunFiskal::aktif()->id, 403);
-        $data = $request->validate(['pagu_aud' => ['nullable', 'numeric', 'min:0']]);
-        $tema->update(['pagu_aud' => $data['pagu_aud'] ?: null]);
+        $fy = TahunFiskal::aktif();
+        $user = $request->user();
+        $lines = BudgetLine::where('fy_id', $fy->id)->with('pic.tema')->urutKode()
+            ->when(! $user->isSuperAdmin(), fn ($q) => $q->where('pic_user_id', $user->id))
+            ->get();
 
-        return $this->kembali('pagu')->with('pesan', "Pagu {$tema->label} disimpan.");
+        return view('anggaran.forecast_index', ['fy' => $fy, 'lines' => $lines]);
     }
 
-    /** Forecast satu tema: Super Admin atau spesialis yang memegang tema ini. */
-    public function forecast(Request $request, Tema $tema): View
+    /** Forecast satu kode budget: baris per sub-kegiatan di tema PIC, kolom per bulan (IDR). */
+    public function forecast(Request $request, BudgetLine $line): View
     {
-        $fy = $this->izinkan($request, $tema);
-        $baris = $this->anggaran->forecastTema($tema);
-        $subs = $tema->baris()->with('subKegiatan')->get()->flatMap->subKegiatan->values();
-        $dipakai = ForecastAnggaran::whereIn('sub_kegiatan_id', $subs->pluck('id'))->pluck('budget_line_id');
-        $lines = BudgetLine::where('fy_id', $fy->id)
-            ->where(fn ($q) => $q->where('aktif', true)->orWhereIn('id', $dipakai))
-            ->orderBy('nama')->get();
+        $fy = $this->izinkanKode($request, $line);
+        $data = $this->anggaran->forecastKode($line);
 
         return view('anggaran.forecast', [
-            'fy' => $fy, 'tema' => $tema, 'subs' => $subs, 'lines' => $lines,
-            'bulan' => AnggaranService::bulanFy($fy), 'baris' => array_merge($baris, [['sub' => null, 'line' => null, 'bulan' => []]]),
-            'kurs' => Kurs::terkini(),
+            'fy' => $fy, 'line' => $line, 'subs' => $data['subs'], 'nilai' => $data['nilai'],
+            'bulan' => AnggaranService::bulanFy($fy), 'kurs' => Kurs::terkini(),
         ]);
     }
 
-    public function forecastSimpan(Request $request, Tema $tema): RedirectResponse
+    public function forecastSimpan(Request $request, BudgetLine $line): RedirectResponse
     {
-        $this->izinkan($request, $tema);
-        $data = $request->validate(['baris' => ['present', 'array']]);
-        $baris = collect($data['baris'])->filter(fn ($r) => ! empty($r['sub']) && ! empty($r['line']))
-            ->map(fn ($r) => ['sub' => (int) $r['sub'], 'line' => (int) $r['line'], 'bulan' => $r['bulan'] ?? []])->values()->all();
-        $this->anggaran->simpanForecast($tema, $baris);
+        $this->izinkanKode($request, $line);
+        $data = $request->validate(['nilai' => ['present', 'array']]);
+        $this->anggaran->simpanForecastKode($line, $data['nilai']);
 
-        return back()->with('pesan', 'Forecast tersimpan.');
+        return back()->with('pesan', 'Forecast kode budget tersimpan.');
+    }
+
+    /** Super Admin, atau PIC kode budget itu, pada tahun fiskal aktif. */
+    private function izinkanKode(Request $request, BudgetLine $line): TahunFiskal
+    {
+        $fy = TahunFiskal::aktif();
+        abort_unless($line->fy_id === $fy->id, 403);
+        abort_unless($request->user()->isSuperAdmin() || $line->pic_user_id === $request->user()->id, 403);
+
+        return $fy;
     }
 
     public function aktual(): View
     {
         $fy = TahunFiskal::aktif();
-        $lines = BudgetLine::where('fy_id', $fy->id)->orderBy('nama')->get();
+        $lines = BudgetLine::where('fy_id', $fy->id)->urutKode()->get();
         $nilai = AktualAnggaran::whereIn('budget_line_id', $lines->pluck('id'))->get()
             ->mapWithKeys(fn ($a) => [$a->budget_line_id.'|'.$a->bulan->format('Y-m') => (float) $a->jumlah_aud]);
 
-        return view('anggaran.aktual', ['fy' => $fy, 'lines' => $lines, 'bulan' => AnggaranService::bulanFy($fy), 'nilai' => $nilai]);
+        return view('anggaran.aktual', [
+            'fy' => $fy, 'lines' => $lines, 'bulan' => AnggaranService::bulanFy($fy), 'nilai' => $nilai,
+            'pratinjau' => session('aktual_pratinjau'),
+        ]);
+    }
+
+    /** Unggah .xlsx: hanya pratinjau. Tidak ada yang disimpan sebelum Super Admin mengonfirmasi. */
+    public function aktualUnggah(Request $request): RedirectResponse
+    {
+        $request->validate(['berkas' => ['required', 'file', 'extensions:xlsx', 'max:5120']]);
+        try {
+            $hasil = (new BacaAktualXlsx)->baca($request->file('berkas')->getRealPath(), TahunFiskal::aktif());
+        } catch (\RuntimeException $e) {
+            return $this->kembaliAktual()->with('galat', $e->getMessage());
+        }
+        if (! $hasil['baris']) {
+            return $this->kembaliAktual()->with('galat', 'Tidak ada baris aktual yang bisa dibaca.')->with('aktual_galat', $hasil['galat']);
+        }
+
+        return $this->kembaliAktual()->with('aktual_pratinjau', $hasil)
+            ->with('pesan', 'Pratinjau siap. Periksa dulu, lalu konfirmasi untuk menyimpan.');
+    }
+
+    public function aktualBatal(): RedirectResponse
+    {
+        session()->forget('aktual_pratinjau');
+
+        return $this->kembaliAktual()->with('pesan', 'Pratinjau dibatalkan. Tidak ada yang disimpan.');
+    }
+
+    private function kembaliAktual(): RedirectResponse
+    {
+        return redirect()->route('anggaran.aktual');
     }
 
     public function aktualSimpan(Request $request): RedirectResponse
@@ -164,17 +202,9 @@ class AnggaranController extends Controller
             }
         });
 
+        session()->forget('aktual_pratinjau');
+
         return $this->kembali('aktual')->with('pesan', 'Aktual tersimpan.');
-    }
-
-    /** Hanya Super Admin atau spesialis yang memegang tema; tema harus dari tahun fiskal aktif. */
-    private function izinkan(Request $request, Tema $tema): TahunFiskal
-    {
-        abort_unless($request->user()->bolehMenyusun($tema), 403);
-        $fy = TahunFiskal::aktif();
-        abort_unless($tema->fy_id === $fy->id, 403);
-
-        return $fy;
     }
 
     private function kembali(string $bagian): RedirectResponse

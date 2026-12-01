@@ -25,7 +25,7 @@
   @endif
 
   <div class="toolbar">
-    @if ($tetap)<a class="btn" href="{{ route('anggaran.forecast', $temaBoleh->first()) }}">Forecast anggaran</a>@endif
+    @if ($tetap)<a class="btn" href="{{ route('anggaran.forecast.index') }}">Forecast anggaran</a>@endif
     <button class="btn" id="btnCopy" type="button"><x-ikon nama="salin" /> Salin tabel (tema ini)</button>
     <button class="btn danger" id="btnReset" type="button"><x-ikon nama="hapus" /> <span>Kosongkan tema ini</span></button>
     <span class="progress" id="progress" aria-live="polite"></span>
