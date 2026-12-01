@@ -13,7 +13,7 @@ class Tema extends Model
 {
     protected $table = 'tema';
 
-    protected $fillable = ['fy_id', 'kode', 'label', 'frasa', 'judul_awp', 'urutan'];
+    protected $fillable = ['fy_id', 'kode', 'label', 'frasa', 'judul_awp', 'urutan', 'pagu_aud'];
 
     protected function casts(): array
     {

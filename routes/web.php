@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcuanController;
+use App\Http\Controllers\AnggaranController;
 use App\Http\Controllers\AwpSedController;
 use App\Http\Controllers\AwpSnapshotController;
 use App\Http\Controllers\MasukanController;
@@ -27,6 +28,9 @@ Route::middleware(['auth', 'aktif'])->group(function () {
     Route::get('/awp', [AwpSedController::class, 'index'])->name('awp');
     Route::get('/awp/csv', [AwpSedController::class, 'csv'])->name('awp.csv');
 
+    Route::get('/anggaran/forecast/{tema}', [AnggaranController::class, 'forecast'])->name('anggaran.forecast');
+    Route::post('/anggaran/forecast/{tema}', [AnggaranController::class, 'forecastSimpan'])->name('anggaran.forecast.simpan');
+
     Route::post('/masukan', [MasukanController::class, 'kirim'])->name('masukan.kirim')->middleware('throttle:30,1');
 
     Route::middleware('can:kelola')->group(function () {
@@ -42,6 +46,16 @@ Route::middleware(['auth', 'aktif'])->group(function () {
         Route::post('/awp/snapshot', [AwpSnapshotController::class, 'simpan'])->name('awp.snapshot.simpan');
         Route::get('/awp/snapshot/banding', [AwpSnapshotController::class, 'banding'])->name('awp.snapshot.banding');
         Route::get('/awp/snapshot/{snapshot}', [AwpSnapshotController::class, 'tampil'])->name('awp.snapshot.tampil');
+
+        Route::get('/anggaran', [AnggaranController::class, 'index'])->name('anggaran');
+        Route::get('/anggaran/pengaturan', [AnggaranController::class, 'pengaturan'])->name('anggaran.pengaturan');
+        Route::post('/anggaran/kurs', [AnggaranController::class, 'kursSimpan'])->name('anggaran.kurs');
+        Route::post('/anggaran/budget-line', [AnggaranController::class, 'budgetLineSimpan'])->name('anggaran.line.baru');
+        Route::put('/anggaran/budget-line/{line}', [AnggaranController::class, 'budgetLineSimpan'])->name('anggaran.line');
+        Route::put('/anggaran/pagu-unit', [AnggaranController::class, 'paguUnit'])->name('anggaran.pagu.unit');
+        Route::put('/anggaran/pagu-tema/{tema}', [AnggaranController::class, 'paguTema'])->name('anggaran.pagu.tema');
+        Route::get('/anggaran/aktual', [AnggaranController::class, 'aktual'])->name('anggaran.aktual');
+        Route::put('/anggaran/aktual', [AnggaranController::class, 'aktualSimpan'])->name('anggaran.aktual.simpan');
 
         Route::get('/acuan', [AcuanController::class, 'index'])->name('acuan');
         Route::post('/acuan/fy', [AcuanController::class, 'fyBaru'])->name('acuan.fy.baru');

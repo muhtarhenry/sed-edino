@@ -9,7 +9,7 @@ class TahunFiskal extends Model
 {
     protected $table = 'tahun_fiskal';
 
-    protected $fillable = ['kode', 'mulai', 'selesai', 'aktif'];
+    protected $fillable = ['kode', 'mulai', 'selesai', 'aktif', 'pagu_unit_aud'];
 
     protected function casts(): array
     {

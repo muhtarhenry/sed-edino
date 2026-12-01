@@ -16,6 +16,7 @@
       <a href="{{ route('awp') }}" @class(['on' => request()->routeIs('awp')])>AWP SED</a>
       @can('kelola')
         <a href="{{ route('pengguna') }}" @class(['on' => request()->routeIs('pengguna')])>Pengguna</a>
+        <a href="{{ route('anggaran') }}" @class(['on' => request()->routeIs('anggaran*')])>Anggaran</a>
         <a href="{{ route('acuan') }}" @class(['on' => request()->routeIs('acuan')])>Data acuan</a>
         <a href="{{ route('masukan') }}" @class(['on' => request()->routeIs('masukan')])>Masukan</a>
       @endcan
