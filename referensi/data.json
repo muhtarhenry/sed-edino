@@ -1,0 +1,182 @@
+{
+ "STRATEGIES": [
+  "Technical Support",
+  "Partnership",
+  "Pilot",
+  "Evidence & Knowledge"
+ ],
+ "SUBS": [
+  {
+   "area": "System & Policy",
+   "outcome": "System & Policy: Bukti implementasi [tema] yang dipetakan bersama dan dibutuhkan tim Policy dan tim subnasional terdokumentasi dan tersedia.",
+   "text": "Mengumpulkan, mendokumentasikan, dan membagikan bukti implementasi [tema] yang dipetakan bersama dan dibutuhkan tim Policy dan tim subnasional, serta mendukung adopsi lokal"
+  },
+  {
+   "area": "Ecosystem",
+   "outcome": "Ecosystem: Pendekatan, strategi, alat, bahan, dan panduan implementasi [tema] yang dipetakan bersama dan dibutuhkan tim subnasional dan mitra tersedia dalam bentuk yang teruji.",
+   "text": "Mengembangkan, mengujicoba, dan menyempurnakan pendekatan, strategi, alat, bahan, dan panduan implementasi [tema] yang dipetakan bersama dan dibutuhkan tim subnasional dan mitra"
+  },
+  {
+   "area": "Practice",
+   "outcome": "Practice: Dukungan implementasi [tema] yang dipetakan bersama dan dibutuhkan tim subnasional dan mitra tersedia dan terlaksana.",
+   "text": "Mengoordinasikan dan memberikan dukungan implementasi [tema] yang dipetakan bersama dan dibutuhkan tim subnasional dan mitra"
+  }
+ ],
+ "GROUPS": {
+  "io1": {
+   "title": "IO1 System & Policy",
+   "items": [
+    [
+     "Dec 2026",
+     "Evidence and lessons from implementation are increasingly shared with national and subnational stakeholders."
+    ],
+    [
+     "Jun 2027",
+     "Evidence and implementation learning increasingly inform policy refinement, institutionalisation, and scale-out."
+    ]
+   ]
+  },
+  "eco": {
+   "title": "District Ecosystem",
+   "items": [
+    [
+     "Dec 2026",
+     "16 district ecosystem use evidence to identify priorities, align support, coordinate action and mobilise resources."
+    ],
+    [
+     "Jun 2027",
+     "16 district ecosystem use implementation evidence to strengthen coordination and sustain improvement efforts."
+    ]
+   ]
+  },
+  "io3": {
+   "title": "IO3 Education Leadership",
+   "items": [
+    [
+     "Dec 2026",
+     "Leaders of district-targeted SD/MI in 16 partner districts use school-level data and an inclusivity lens to identify priority improvement areas, and lead effort for quality improvements in line with school identified thematic priorities (foundational skills and GEDSI-CC)."
+    ],
+    [
+     "Jun 2027",
+     "Leaders of district-targeted SD/MI in 16 partner districts maintain evidence of monitoring and reflection, use of findings to refine improvement, strengthen school systems that sustain ongoing improvement."
+    ]
+   ]
+  },
+  "io2": {
+   "title": "IO2 Teaching Practice",
+   "items": [
+    [
+     "Dec 2026",
+     "Teachers in targeted SD/MI in partner districts demonstrate stronger understanding of effective and inclusive teaching approaches and use assessment and learner evidence to inform teaching decision. Implementation learning is increasingly used to strengthen teacher support, professional learning, and coaching."
+    ],
+    [
+     "Jun 2027",
+     "Teachers in targeted SD/MI in partner districts increasingly apply effective and inclusive teaching practices, use evidence to adapt instruction, and participate in reflection and collaborative learning processes and are supported by professional learning and coaching systems that increasingly use implementation evidence to strengthen practice."
+    ]
+   ]
+  },
+  "char": {
+   "title": "Character",
+   "items": [
+    [
+     "Dec 2026",
+     "Teachers in targeted SD/MI in 7 partner districts understand the link between learning, positive character, wellbeing, and adult behaviours, and strengthen their own wellbeing and positive behaviours."
+    ],
+    [
+     "Jun 2027",
+     "Teachers in targeted SD/MI in 7 partner districts Teachers demonstrate understanding of how positive character, wellbeing, and adult behaviours influence learning, and apply strategies to integrate positive character development and wellbeing into teaching and learning."
+    ]
+   ]
+  },
+  "lit": {
+   "title": "Literacy",
+   "items": [
+    [
+     "Dec 2026",
+     "Teachers in 15 districts have the knowledge and skills to teach literacy comprehension."
+    ],
+    [
+     "Jun 2027",
+     "Teachers in 15 districts implement literacy comprehension approaches."
+    ]
+   ]
+  },
+  "num": {
+   "title": "Numeracy",
+   "items": [
+    [
+     "Dec 2026",
+     "Teachers in targeted SD/MI in 10 partner districts demonstrate improved understanding of mathematical concepts in number domain."
+    ],
+    [
+     "Jun 2027",
+     "Teachers in targeted SD/MI in 10 partner districts apply CPA (Concrete-Pictorial-Abtract) strategies with the CBM (Contoh-Bersama-Mandiri) flow in the number domain."
+    ]
+   ]
+  }
+ },
+ "THEMES": [
+  {
+   "id": "leadership",
+   "label": "Penguatan kepemimpinan sekolah",
+   "tema": "penguatan kepemimpinan sekolah",
+   "workplan": "Penguatan kepemimpinan sekolah/madrasah dalam peningkatan mutu berkelanjutan.",
+   "groups": [
+    "io1",
+    "eco",
+    "io3"
+   ],
+   "practice": [
+    "io3"
+   ]
+  },
+  {
+   "id": "character",
+   "label": "Penguatan karakter",
+   "tema": "penguatan karakter",
+   "workplan": "Penguatan karakter dalam praktik pembelajaran",
+   "groups": [
+    "io1",
+    "eco",
+    "char",
+    "io2"
+   ],
+   "practice": [
+    "char",
+    "io2"
+   ]
+  },
+  {
+   "id": "literacy",
+   "label": "Peningkatan literasi",
+   "tema": "peningkatan literasi",
+   "workplan": "Penguatan praktik pembelajaran untuk peningkatan literasi",
+   "groups": [
+    "io1",
+    "eco",
+    "lit",
+    "io2"
+   ],
+   "practice": [
+    "lit",
+    "io2"
+   ]
+  },
+  {
+   "id": "numeracy",
+   "label": "Peningkatan numerasi",
+   "tema": "peningkatan numerasi",
+   "workplan": "Penguatan praktik pembelajaran untuk peningkatan numerasi",
+   "groups": [
+    "io1",
+    "eco",
+    "num",
+    "io2"
+   ],
+   "practice": [
+    "num",
+    "io2"
+   ]
+  }
+ ]
+}

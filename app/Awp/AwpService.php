@@ -1,0 +1,330 @@
+<?php
+
+namespace App\Awp;
+
+use App\Models\AwpBaris;
+use App\Models\EopoIo;
+use App\Models\KategoriKegiatan;
+use App\Models\Marker;
+use App\Models\MarkerKelompok;
+use App\Models\MarkerLevel;
+use App\Models\Mitra;
+use App\Models\Strategi;
+use App\Models\SubKegiatan;
+use App\Models\TahunFiskal;
+use App\Models\Tema;
+use App\Models\User;
+use App\Support\MuatAcuan;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Logika baris AWP (tema x kategori kegiatan): data untuk layar Susun, penyimpanan, dan tabel AWP SED.
+ * Setiap tema selalu punya satu baris per kategori; isian di dalam baris bisa kosong.
+ */
+class AwpService
+{
+    public const MITRA_MAKS = 20;
+
+    public const SUB_MAKS = 30;
+
+    public const SUB_PANJANG = 255;
+
+    public const MT = ['M', 'T'];
+
+    /** Data acuan untuk tampilan Susun AWP (dikirim ke peramban). */
+    public function acuanSusun(Collection $temaBoleh): array
+    {
+        return [
+            'strategi' => Strategi::where('aktif', true)->orderBy('urutan')->get(['id', 'label'])->values(),
+            'eopo' => EopoIo::where('aktif', true)->orderBy('urutan')->get(['id', 'kode', 'label'])->values(),
+            'kategori' => KategoriKegiatan::fyAktif()->with('strategi:id')->orderBy('urutan')->get()->map(fn (KategoriKegiatan $k) => [
+                'id' => $k->id, 'label' => $k->label, 'nama_kegiatan' => $k->nama_kegiatan,
+                'deskripsi' => $k->deskripsi, 'hasil' => $k->hasil,
+                'strategi' => $k->strategi->pluck('id')->values(),
+            ])->values(),
+            'mitra' => Mitra::orderBy('nama')->pluck('nama')->values(),
+            'tema' => $temaBoleh->map(fn (Tema $t) => [
+                'id' => $t->id, 'label' => $t->label, 'judul_awp' => $t->judul_awp, 'frasa' => $t->frasa,
+                'grup' => $this->grupMarker($t->marker()->where('aktif', true)->get())
+                    ->map(fn ($g) => ['judul' => $g['judul'], 'marker' => $g['marker']->map(fn ($m) => ['id' => $m->id, 'periode' => $m->periode, 'teks' => $m->teks])->values()])
+                    ->values(),
+            ])->values(),
+        ];
+    }
+
+    /**
+     * Marker dikelompokkan "Level (Area)" seperti dokumen Format AWP, terurut level lalu area.
+     *
+     * @param  Collection<int, Marker>  $marker
+     */
+    public function grupMarker(Collection $marker): Collection
+    {
+        if ($marker->isEmpty()) {
+            return collect();
+        }
+        $level = MarkerLevel::orderBy('urutan')->get()->keyBy('id');
+        $area = MarkerKelompok::whereIn('id', $marker->pluck('marker_kelompok_id')->unique())->get()->keyBy('id');
+
+        return $marker->groupBy(fn ($m) => $m->marker_level_id.'|'.$m->marker_kelompok_id)
+            ->map(function ($isi) use ($level, $area) {
+                $m = $isi->first();
+                $l = $level[$m->marker_level_id] ?? null;
+                $a = $area[$m->marker_kelompok_id];
+
+                return [
+                    'urut' => ($l?->urutan ?? 99) * 1000 + $a->urutan,
+                    'judul' => ($l?->label ?? '-').' ('.$a->judul.')',
+                    'marker' => $isi->sortBy('urutan')->values(),
+                ];
+            })->sortBy('urut')->values();
+    }
+
+    /** Isian tersimpan satu tema, per kategori. */
+    public function muat(Tema $tema): array
+    {
+        $this->pastikanBaris($tema);
+        $baris = $tema->baris()->with(['strategi:id', 'eopo:id', 'marker:id', 'mitra', 'subKegiatan'])->get();
+
+        return [
+            'baris' => $baris->map(fn (AwpBaris $b) => [
+                'kategori' => $b->kategori_kegiatan_id,
+                'strategi' => $b->strategi->pluck('id')->values(),
+                'eopo' => $b->eopo->pluck('id')->values(),
+                'markers' => $b->marker->pluck('id')->values(),
+                'mitra' => $b->mitra->pluck('nama')->values()->all() ?: [''],
+                'sub' => $b->subKegiatan->map(fn ($s) => ['id' => $s->id, 'nama' => $s->nama])->values(),
+                'g' => $b->g, 'd' => $b->d, 'si' => $b->si, 'cc' => $b->cc,
+            ])->values(),
+            'diubah_pada' => $tema->awp_diubah_pada?->toIso8601String(),
+        ];
+    }
+
+    public function pastikanBaris(Tema $tema): void
+    {
+        MuatAcuan::pastikanBaris(TahunFiskal::findOrFail($tema->fy_id));
+    }
+
+    /**
+     * Simpan isian satu tema. Baris diperbarui di tempat (id tetap); sub-kegiatan juga diperbarui di tempat menurut id.
+     * Sub-kegiatan baru membawa kunci sementara "k" dari peramban dan dibalas dengan id barunya.
+     * Simpanan terakhir menang bila dua orang menyusun tema yang sama.
+     *
+     * @param  array<int, mixed>  $masuk
+     * @return array{jumlah:int, sub_baru:array<string,int>}
+     */
+    public function simpan(Tema $tema, array $masuk, User $oleh): array
+    {
+        $this->pastikanBaris($tema);
+        $baris = $tema->baris()->with(['kategori.strategi:id', 'strategi:id', 'eopo:id', 'marker:id', 'mitra', 'subKegiatan'])->get()
+            ->keyBy('kategori_kegiatan_id');
+        $stratAktif = Strategi::where('aktif', true)->pluck('id')->all();
+        $eopoAktif = EopoIo::where('aktif', true)->pluck('id')->all();
+        $markerBoleh = $tema->marker()->where('aktif', true)->pluck('marker.id')->all();
+
+        if (count($masuk) > $baris->count()) {
+            throw ValidationException::withMessages(['baris' => 'Data tidak valid.']);
+        }
+        $bersih = [];
+        foreach ($masuk as $r) {
+            $kat = is_array($r) ? ($r['kategori'] ?? null) : null;
+            if (! is_int($kat) || ! $baris->has($kat) || isset($bersih[$kat])) {
+                throw ValidationException::withMessages(['baris' => 'Kategori kegiatan tidak valid.']);
+            }
+            $b = $baris[$kat];
+            // Pilihan yang dinonaktifkan atau dilepas admin tetap boleh bila sudah tersimpan di baris ini.
+            $stBoleh = array_merge(array_intersect($b->kategori->strategi->pluck('id')->all(), $stratAktif), $b->strategi->pluck('id')->all());
+            $eoBoleh = array_merge($eopoAktif, $b->eopo->pluck('id')->all());
+            $mkBoleh = array_merge($markerBoleh, $b->marker->pluck('id')->all());
+            $strategi = $this->idSah($r['strategi'] ?? null, $stBoleh);
+            if (count($strategi) !== count(array_unique(array_filter((array) ($r['strategi'] ?? []), 'is_int')))) {
+                throw ValidationException::withMessages(['baris' => 'Strategi ini tidak tersedia untuk kategori kegiatan tersebut.']);
+            }
+            $mt = [];
+            foreach (array_keys(AwpBaris::MT) as $f) {
+                $v = $r[$f] ?? null;
+                $mt[$f] = in_array($v, self::MT, true) ? $v : null;
+            }
+            $bersih[$kat] = [
+                'strategi' => $strategi,
+                'eopo' => $this->idSah($r['eopo'] ?? null, $eoBoleh),
+                'marker' => $this->idSah($r['markers'] ?? null, $mkBoleh),
+                'mitra' => $this->namaMitra($r['mitra'] ?? null),
+                'sub' => $this->subBersih($r['sub'] ?? null),
+                'mt' => $mt,
+            ];
+        }
+
+        return DB::transaction(function () use ($tema, $baris, $bersih, $oleh) {
+            $berubah = false;
+            $subBaru = [];
+            foreach ($bersih as $kat => $r) {
+                $b = $baris[$kat];
+                $ubah = false;
+                $b->fill($r['mt']);
+                if ($b->isDirty()) {
+                    $ubah = true;
+                }
+                foreach (['strategi' => 'strategi', 'eopo' => 'eopo', 'marker' => 'marker'] as $kunci => $rel) {
+                    if ($b->$rel->pluck('id')->sort()->values()->all() !== $r[$kunci]) {
+                        $b->$rel()->sync($r[$kunci]);
+                        $ubah = true;
+                    }
+                }
+                $mitraId = [];
+                foreach ($r['mitra'] as $i => $nama) {
+                    $mitraId[Mitra::firstOrCreate(['nama' => $nama])->id] = ['urutan' => $i + 1];
+                }
+                $mitraLama = $b->mitra->mapWithKeys(fn ($m) => [$m->id => ['urutan' => $m->pivot->urutan]])->all();
+                if ($mitraLama !== $mitraId) {
+                    $b->mitra()->sync($mitraId);
+                    $ubah = true;
+                }
+                [$subUbah, $baru] = $this->simpanSub($b, $r['sub'], $oleh);
+                $subBaru += $baru;
+                if ($ubah || $subUbah) {
+                    $b->diubah_oleh = $oleh->id;
+                    $b->updated_at = now();
+                    $b->save();
+                    $berubah = true;
+                }
+            }
+            if ($berubah) {
+                $tema->forceFill(['awp_diubah_pada' => now(), 'awp_diubah_oleh' => $oleh->id])->save();
+            }
+
+            return ['jumlah' => count($bersih), 'sub_baru' => $subBaru];
+        });
+    }
+
+    /** @return list<int> id yang sah, unik, terurut */
+    private function idSah(mixed $daftar, array $boleh): array
+    {
+        $ids = array_values(array_unique(array_filter(is_array($daftar) ? $daftar : [], fn ($x) => is_int($x) && in_array($x, $boleh, true))));
+        sort($ids);
+
+        return $ids;
+    }
+
+    /** @return list<string> */
+    private function namaMitra(mixed $daftar): array
+    {
+        $hasil = [];
+        foreach (array_slice(is_array($daftar) ? $daftar : [], 0, self::MITRA_MAKS) as $n) {
+            $n = Mitra::rapikan((string) (is_scalar($n) ? $n : ''));
+            if ($n !== '' && ! in_array(mb_strtolower($n), array_map('mb_strtolower', $hasil), true)) {
+                $hasil[] = $n;
+            }
+        }
+
+        return $hasil;
+    }
+
+    /** @return list<array{id:?int, k:?string, nama:string}> */
+    private function subBersih(mixed $daftar): array
+    {
+        $hasil = [];
+        foreach (array_slice(is_array($daftar) ? $daftar : [], 0, self::SUB_MAKS) as $s) {
+            if (! is_array($s)) {
+                continue;
+            }
+            $hasil[] = [
+                'id' => is_int($s['id'] ?? null) ? $s['id'] : null,
+                'k' => is_string($s['k'] ?? null) ? mb_substr($s['k'], 0, 40) : null,
+                'nama' => mb_substr(trim(preg_replace('/\s+/u', ' ', (string) (is_scalar($s['nama'] ?? null) ? $s['nama'] : ''))), 0, self::SUB_PANJANG),
+            ];
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Sub-kegiatan satu baris: yang ber-id diperbarui di tempat, yang baru dibuat (nama kosong tetap disimpan agar
+     * tidak hilang saat sedang diketik), yang tidak dikirim lagi dihapus.
+     *
+     * @return array{0:bool, 1:array<string,int>}
+     */
+    private function simpanSub(AwpBaris $b, array $daftar, User $oleh): array
+    {
+        $lama = $b->subKegiatan->keyBy('id');
+        $dipakai = [];
+        $baru = [];
+        $ubah = false;
+        foreach ($daftar as $i => $s) {
+            $sub = $s['id'] !== null ? $lama->get($s['id']) : null;
+            if ($sub) {
+                $sub->fill(['nama' => $s['nama'], 'urutan' => $i + 1]);
+                if ($sub->isDirty()) {
+                    $sub->diubah_oleh = $oleh->id;
+                    $sub->save();
+                    $ubah = true;
+                }
+                $dipakai[] = $sub->id;
+
+                continue;
+            }
+            $sub = SubKegiatan::create(['awp_baris_id' => $b->id, 'nama' => $s['nama'], 'urutan' => $i + 1, 'diubah_oleh' => $oleh->id]);
+            $dipakai[] = $sub->id;
+            if ($s['k'] !== null) {
+                $baru[$s['k']] = $sub->id;
+            }
+            $ubah = true;
+        }
+        $hapus = $lama->keys()->diff($dipakai);
+        if ($hapus->isNotEmpty()) {
+            SubKegiatan::whereIn('id', $hapus)->delete();
+            $ubah = true;
+        }
+
+        return [$ubah, $baru];
+    }
+
+    /**
+     * Tabel AWP SED: keempat tema berurutan, tiga baris per tema, hanya pilihan yang dipilih.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function tabelSed(): Collection
+    {
+        $fy = TahunFiskal::aktif();
+        MuatAcuan::pastikanBaris($fy);
+        $kategori = KategoriKegiatan::fyAktif()->orderBy('urutan')->get();
+        $tema = Tema::fyAktif()->with([
+            'spesialis', 'pengubahAwp', 'baris.strategi', 'baris.eopo', 'baris.marker', 'baris.mitra', 'baris.subKegiatan',
+        ])->orderBy('urutan')->get();
+
+        return $tema->map(function (Tema $t) use ($kategori) {
+            $baris = $kategori->values()->map(function (KategoriKegiatan $k, $i) use ($t) {
+                $b = $t->baris->firstWhere('kategori_kegiatan_id', $k->id);
+
+                return [
+                    'no' => $i + 1,
+                    'kategori' => $k->label,
+                    'nama' => $t->isi($k->nama_kegiatan),
+                    'deskripsi' => $t->isi($k->deskripsi),
+                    'hasil' => $t->isi($k->hasil),
+                    'strategi' => $b->strategi->sortBy('urutan')->pluck('label')->values()->all(),
+                    'sub' => $b->subKegiatan->pluck('nama')->filter(fn ($n) => $n !== '')->values()->all(),
+                    'eopo' => $b->eopo->sortBy('urutan')->map(fn ($e) => $e->teks())->values()->all(),
+                    'grup' => $this->grupMarker($b->marker),
+                    'mitra' => $b->mitra->pluck('nama')->all(),
+                    'g' => $b->g, 'd' => $b->d, 'si' => $b->si, 'cc' => $b->cc,
+                ];
+            });
+
+            return [
+                'tema' => $t,
+                'pic' => $t->spesialis->pluck('name')->all(),
+                'baris' => $baris,
+                'belum' => $baris->filter(fn ($b) => ! $b['strategi'])->count(),
+            ];
+        });
+    }
+
+    /** Label marker untuk CSV: "Periode: teks". */
+    public static function teksMarker(Marker $m): string
+    {
+        return ($m->periode ? $m->periode.': ' : '').$m->teks;
+    }
+}

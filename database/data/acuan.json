@@ -1,0 +1,554 @@
+{
+  "keterangan": "Data acuan sed-edino. Dimuat oleh App\\Support\\MuatAcuan (seeder dan migrasi): hanya menambah yang belum ada, suntingan Super Admin tidak ditimpa. Marker dicocokkan menurut teksnya. Teks marker apa adanya dari Dashboard_Online_FY3 dan dokumen Outcome Area (salah ketik dipertahankan). marker_awal tema = sel \"area|level\" yang dicentang saat tema pertama kali dibuat.",
+  "program": {
+    "strategi": [
+      {
+        "kode": "pilot",
+        "label": "Pilot",
+        "keterangan": "Pilot",
+        "urutan": 1
+      },
+      {
+        "kode": "technical_support",
+        "label": "Technical Support",
+        "keterangan": "Dukungan Teknis",
+        "urutan": 2
+      },
+      {
+        "kode": "partnership",
+        "label": "Partnership",
+        "keterangan": "Kemitraan: pemberian grant/hibah untuk menguatkan kapabilitas mitra terpilih. Bukan kolaborasi umum.",
+        "urutan": 3
+      },
+      {
+        "kode": "evidence_knowledge",
+        "label": "Evidence & Knowledge",
+        "keterangan": "Bukti Pembelajaran / Lessons Evidence",
+        "urutan": 4
+      }
+    ],
+    "level": [
+      {
+        "kode": "system_policy",
+        "label": "System & Policy",
+        "urutan": 1
+      },
+      {
+        "kode": "district_ecosystem",
+        "label": "District Ecosystem",
+        "urutan": 2
+      },
+      {
+        "kode": "school_leadership",
+        "label": "School Leadership",
+        "urutan": 3
+      },
+      {
+        "kode": "teaching_practice",
+        "label": "Teaching Practice",
+        "urutan": 4
+      }
+    ],
+    "tahun_fiskal": [
+      {
+        "kode": "FY3",
+        "mulai": "2026-07-01",
+        "selesai": "2027-06-30",
+        "aktif": true
+      }
+    ],
+    "eopo_io": [
+      {
+        "kode": "EOPO1",
+        "label": "Policy",
+        "urutan": 1
+      },
+      {
+        "kode": "EOPO2",
+        "label": "Practice",
+        "urutan": 2
+      },
+      {
+        "kode": "IO1",
+        "label": "Curriculum & Assessment",
+        "urutan": 3
+      },
+      {
+        "kode": "IO2",
+        "label": "Teaching Practice",
+        "urutan": 4
+      },
+      {
+        "kode": "IO3",
+        "label": "Education Leadership",
+        "urutan": 5
+      },
+      {
+        "kode": "IO4",
+        "label": "Gender Equality",
+        "urutan": 6
+      },
+      {
+        "kode": "IO5",
+        "label": "Climate Change",
+        "urutan": 7
+      }
+    ]
+  },
+  "fy": {
+    "FY3": {
+      "kategori": [
+        {
+          "kode": "pengembangan",
+          "label": "Pengembangan",
+          "kode_hasil": "UO2",
+          "urutan": 1,
+          "nama_kegiatan": "Pengembangan, ujicoba, dan perbaikan pendekatan, strategi, alat, bahan, dan panduan implementasi [tema]",
+          "deskripsi": "Mengembangkan, mengujicoba, dan menyempurnakan pendekatan, strategi, alat, bahan, dan panduan implementasi [tema] yang dipetakan bersama dan dibutuhkan unit lain di nasional dan subnasional serta mitra.",
+          "hasil": "Pendekatan, strategi, alat, bahan, dan panduan implementasi [tema] yang dipetakan bersama dan dibutuhkan unit lainnya di nasional dan subnasional, serta mitra tersedia dalam bentuk yang teruji.",
+          "strategi": [
+            "pilot",
+            "technical_support",
+            "partnership",
+            "evidence_knowledge"
+          ]
+        },
+        {
+          "kode": "implementasi",
+          "label": "Implementasi",
+          "kode_hasil": "UO3",
+          "urutan": 2,
+          "nama_kegiatan": "Dukungan implementasi [tema]",
+          "deskripsi": "Mengoordinasikan dan memberikan dukungan implementasi [tema] yang dipetakan bersama dan dibutuhkan unit lainnya di nasional dan subnasional, serta mitra.",
+          "hasil": "Dukungan implementasi [tema] yang dipetakan bersama dan dibutuhkan unit lainnya di nasional dan subnasional, serta mitra tersedia dan terlaksana.",
+          "strategi": [
+            "pilot",
+            "technical_support",
+            "partnership"
+          ]
+        },
+        {
+          "kode": "dokumentasi_bukti",
+          "label": "Dokumentasi Bukti",
+          "kode_hasil": "UO1",
+          "urutan": 3,
+          "nama_kegiatan": "Dokumentasi bukti pembelajaran dari implementasi [tema]",
+          "deskripsi": "Mengumpulkan, mendokumentasikan, dan membagikan bukti implementasi [tema] yang dipetakan bersama dan dibutuhkan unit lainnya di nasional dan subnasional, serta mendukung adaptasi lokal.",
+          "hasil": "Bukti implementasi [tema] yang dipetakan bersama dan dibutuhkan unit lainnya di nasional dan subnasional terdokumentasi dan tersedia.",
+          "strategi": [
+            "pilot",
+            "partnership",
+            "evidence_knowledge"
+          ]
+        }
+      ],
+      "tema": [
+        {
+          "kode": "kepemimpinan",
+          "label": "Penguatan kepemimpinan sekolah",
+          "frasa": "penguatan kepemimpinan sekolah/madrasah untuk peningkatan mutu berkelanjutan",
+          "judul_awp": "School Leadership",
+          "urutan": 1,
+          "marker_awal": [
+            "common_enabler|system_policy",
+            "common_enabler|district_ecosystem",
+            "common_enabler|school_leadership"
+          ]
+        },
+        {
+          "kode": "karakter",
+          "label": "Penguatan karakter",
+          "frasa": "penguatan karakter dalam praktik pembelajaran",
+          "judul_awp": "Character Education",
+          "urutan": 2,
+          "marker_awal": [
+            "character_education|system_policy",
+            "character_education|district_ecosystem",
+            "character_education|school_leadership",
+            "character_education|teaching_practice"
+          ]
+        },
+        {
+          "kode": "literasi",
+          "label": "Peningkatan literasi",
+          "frasa": "penguatan praktik pembelajaran untuk peningkatan literasi",
+          "judul_awp": "Literacy",
+          "urutan": 3,
+          "marker_awal": [
+            "literacy|system_policy",
+            "literacy|district_ecosystem",
+            "literacy|teaching_practice"
+          ]
+        },
+        {
+          "kode": "numerasi",
+          "label": "Peningkatan numerasi",
+          "frasa": "penguatan praktik pembelajaran untuk peningkatan numerasi",
+          "judul_awp": "Numeracy",
+          "urutan": 4,
+          "marker_awal": [
+            "numeracy|system_policy",
+            "numeracy|district_ecosystem",
+            "numeracy|teaching_practice"
+          ]
+        }
+      ],
+      "area": [
+        {
+          "kode": "common_enabler",
+          "judul": "Common Enabler",
+          "urutan": 1,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": "Dec 2026",
+              "teks": "Evidence and lessons from implementation are increasingly shared with national and subnational stakeholders."
+            },
+            {
+              "level": "system_policy",
+              "periode": "Jun 2027",
+              "teks": "Evidence and implementation learning increasingly inform policy refinement, institutionalisation, and scale-out."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Dec 2026",
+              "teks": "16 district ecosystem use evidence to identify priorities, align support, coordinate action and mobilise resources."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Jun 2027",
+              "teks": "16 district ecosystem use implementation evidence to strengthen coordination and sustain improvement efforts."
+            },
+            {
+              "level": "school_leadership",
+              "periode": "Dec 2026",
+              "teks": "Leaders of district-targeted SD/MI in 16 partner districts use school-level data and an inclusivity lens to identify priority improvement areas, and lead effort for quality improvements in line with school identified thematic priorities (foundational skills and GEDSI-CC)."
+            },
+            {
+              "level": "school_leadership",
+              "periode": "Jun 2027",
+              "teks": "Leaders of district-targeted SD/MI in 16 partner districts maintain evidence of monitoring and reflection, use of findings to refine improvement, strengthen school systems that sustain ongoing improvement."
+            }
+          ]
+        },
+        {
+          "kode": "io1_curriculum_assessment",
+          "judul": "IO1 Curriculum & Assessment",
+          "urutan": 2,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": "Jun 2027",
+              "teks": "Progress demonstrated across major reform areas: Standards & Quality Assurance (BSANP/PMPI), Curriculum & Learning Innovation (PM, KBC), National Assessment Systems (TKA/HCI), and PBS. (see table 2 for details)"
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": null,
+              "teks": "Policy reforms increasingly informed by implementation evidence from district and school levels"
+            }
+          ]
+        },
+        {
+          "kode": "io2_teaching_practice",
+          "judul": "IO2 Teaching Practice",
+          "urutan": 3,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": null,
+              "teks": "Evidence from implementation increasingly informs teacher development systems and professional learning."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": null,
+              "teks": "Teachers increasingly supported through coaching, mentoring and ecosystem-based support."
+            },
+            {
+              "level": "school_leadership",
+              "periode": null,
+              "teks": "School leaders increasingly support teacher improvement through evidence and reflection."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Dec 2026",
+              "teks": "Teachers in targeted SD/MI in partner districts demonstrate stronger understanding of effective and inclusive teaching approaches and use assessment and learner evidence to inform teaching decision. Implementation learning is increasingly used to strengthen teacher support, professional learning, and coaching."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Jun 2027",
+              "teks": "Teachers in targeted SD/MI in partner districts increasingly apply effective and inclusive teaching practices, use evidence to adapt instruction, and participate in reflection and collaborative learning processes and are supported by professional learning and coaching systems that increasingly use implementation evidence to strengthen practice."
+            }
+          ]
+        },
+        {
+          "kode": "io4_gender_equality_women_in_l",
+          "judul": "IO4 Gender Equality Women in Leadership",
+          "urutan": 4,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": "Jun 2027",
+              "teks": "Feedback to strengthen national and/or district policies and initiatives supporting women’s leadership and career progression."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Dec 2026",
+              "teks": "Professional networks are initially established to provide access for female principals and inspiring principals to share and document experiences and good practices"
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Jun 2027",
+              "teks": "Professional networks are strengthened as platforms for peer learning, mentorship, and support."
+            }
+          ]
+        },
+        {
+          "kode": "io4_gender_equality_student_we",
+          "judul": "IO4 Gender Equality Student wellbeing and school safety",
+          "urutan": 5,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": "Jun 2027",
+              "teks": "Feedback to strengthen national and/or district policies and initiatives supporting BSAN scale-out"
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Dec 2026",
+              "teks": "BSAN working groups in 5 target districts are established and demonstrate progress in planning and coordinating school safety, violence prevention, and response."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Jun 2027",
+              "teks": "BSAN working groups in 8 target districts demonstrate increased capacity in planning, coordination, and monitoring to implement school safety, violence prevention, and response."
+            },
+            {
+              "level": "school_leadership",
+              "periode": null,
+              "teks": "School leaders strengthen adult practices and school culture."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Dec 2026",
+              "teks": "Targeted teachers in 5 districts implement Modul Pembiasaan Karakter Hebat (Great Character Habituation Module)"
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Jun 2027",
+              "teks": "Targeted teachers in 8 districts implement Modul Pembiasaan Karakter Hebat (Great Character Habituation Module)"
+            }
+          ]
+        },
+        {
+          "kode": "io4_gender_equality_learning_w",
+          "judul": "IO4 Gender Equality Learning without Bias",
+          "urutan": 6,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": "Dec 2026",
+              "teks": "A design and methodology are in place for a pilot to understand the gender gap in learning outcomes in one district to be agreed with MoPSE."
+            },
+            {
+              "level": "system_policy",
+              "periode": "Jun 2027",
+              "teks": "MoPSE, PUSPEKA, uses evidence from the pilot on the gender gap to inform policy dialogue and future action on gender-responsive education."
+            }
+          ]
+        },
+        {
+          "kode": "io5_climate_change",
+          "judul": "IO5 Climate Change",
+          "urutan": 7,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": "Dec 2026",
+              "teks": "The PISA climate literacy framework is integrated into MoPSE CCE guide and climate items into the National Assessment, Sulingjar."
+            },
+            {
+              "level": "system_policy",
+              "periode": "Jun 2027",
+              "teks": "MoPSE applies CCE guide, and Sulingjar climate data are analysed and used for policy dialogue, planning, and improvement."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Dec 2026",
+              "teks": "District ecosystem stakeholders are strengthened to support implementation of climate education in 17 partner districts."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Jun 2027",
+              "teks": "17 partner districts expand their reach to schools in two clusters."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Dec 2026",
+              "teks": "Targeted teachers in 1 target cluster in each of the 17 partner districts demonstrate improved climate literacy, awareness of local climate risks and implement 1 climate action."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Jun 2027",
+              "teks": "Targeted teachers in 2 target clusters in each of the 17 partner districts demonstrate improved climate literacy, awareness of local climate risks and implement 1 climate action."
+            }
+          ]
+        },
+        {
+          "kode": "character_education",
+          "judul": "Character Education",
+          "urutan": 8,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": "Jun 2027",
+              "teks": "Evidence increasingly informs future approaches to character education, wellbeing and school culture."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Dec 2026",
+              "teks": "District ecosystem actors demonstrate understanding of how student learning can be impacted by positive character, wellbeing, adult behaviors and school culture."
+            },
+            {
+              "level": "school_leadership",
+              "periode": "Dec 2026",
+              "teks": "Leaders in targeted SD/MI in 16 partner districts demonstrate understanding of how student learning can be impacted by positive character, wellbeing, adult behaviors and school culture."
+            },
+            {
+              "level": "school_leadership",
+              "periode": "Jun 2027",
+              "teks": "Leaders in targeted SD/MI in 16 partner districts practices and school culture increasingly support positive learner experiences."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Dec 2026",
+              "teks": "Teachers in targeted SD/MI in 7 partner districts understand the link between learning, positive character, wellbeing, and adult behaviours, and strengthen their own wellbeing and positive behaviours."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Jun 2027",
+              "teks": "Teachers in targeted SD/MI in 7 partner districts Teachers demonstrate understanding of how positive character, wellbeing, and adult behaviours influence learning, and apply strategies to integrate positive character development and wellbeing into teaching and learning."
+            }
+          ]
+        },
+        {
+          "kode": "literacy",
+          "judul": "Literacy",
+          "urutan": 9,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": "Jun 2027",
+              "teks": "Feedback informs refinement, development, institutionalisation and/or scale out of national and/or subnational policies and systems supporting reading comprehension improvement."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Dec 2026",
+              "teks": "25 districts strengthen capability to support literacy improvement."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Jun 2027",
+              "teks": "25 districts evaluate and report on basic literacy and reading comprehension."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Dec 2026",
+              "teks": "Teachers in 15 districts have the knowledge and skills to teach literacy comprehension."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Jun 2027",
+              "teks": "Teachers in 15 districts implement literacy comprehension approaches."
+            }
+          ]
+        },
+        {
+          "kode": "numeracy",
+          "judul": "Numeracy",
+          "urutan": 10,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": "Jun 2027",
+              "teks": "Feedback informs refinement, development, institutionalisation and/or scale out of national and/or subnational policies and systems supporting numeracy improvement."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Dec 2026",
+              "teks": "10 districts have strengthened capability to support numeracy improvement."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Dec 2026",
+              "teks": "Teachers in targeted SD/MI in 10 partner districts demonstrate improved understanding of mathematical concepts in number domain."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Jun 2027",
+              "teks": "Teachers in targeted SD/MI in 10 partner districts apply CPA (Concrete-Pictorial-Abtract) strategies with the CBM (Contoh-Bersama-Mandiri) flow in the number domain."
+            }
+          ]
+        },
+        {
+          "kode": "disability_inclusion",
+          "judul": "Disability Inclusion",
+          "urutan": 11,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": "Dec 2026",
+              "teks": "Foundational systems for disability-inclusive education are established in 8 districts."
+            },
+            {
+              "level": "system_policy",
+              "periode": "Jun 2027",
+              "teks": "Foundational systems for disability-inclusive education are established in 18 districts."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Dec 2026",
+              "teks": "8 partner districts demonstrate progress in at least one of the following areas: PBS data collection, cross-sector coordination, service planning, strengthened teacher preparation, or in-service teacher capacity development."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Jun 2027",
+              "teks": "5 partner districts have verified PBS data, collaborative action, and allocated budget for inclusive education. 5 partner districts have implemented inclusive education to support learners with disabilities."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Jun 2027",
+              "teks": "Targeted teachers in 5 districts implement inclusive education."
+            }
+          ]
+        },
+        {
+          "kode": "social_inclusion",
+          "judul": "Social Inclusion",
+          "urutan": 12,
+          "marker": [
+            {
+              "level": "system_policy",
+              "periode": "Dec 2026",
+              "teks": "Pilot modelling is completed to inform national and subnational scale-out."
+            },
+            {
+              "level": "system_policy",
+              "periode": "Jun 2027",
+              "teks": "MoPSE has established plans to scale out the Relawan/Tutor Inklusi inclusive literacy-numeracy model, informed by pilot evidence and modelling."
+            },
+            {
+              "level": "district_ecosystem",
+              "periode": "Dec 2026",
+              "teks": "Teaching Volunteers (Relawan Mengajar) and Inclusive Tutors in 3 pilot districts have the capacity to support inclusive literacy and numeracy for out-of-school children."
+            },
+            {
+              "level": "teaching_practice",
+              "periode": "Jun 2027",
+              "teks": "Relawan Mengajar (Teaching Volunteers) and Tutor Inklusi (Inclusion Tutors) provide inclusive literacy and numeracy support."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
