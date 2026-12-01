@@ -93,12 +93,14 @@ function renderProgress() {
 }
 /* Satu pilihan bercentang: samar bila tidak dipilih. */
 function opsi(kind, kat, id, checked, html, extra) {
-  return `<label class="opsi${checked ? " on" : ""}${extra ? " " + extra : ""}"><input type="checkbox" data-kind="${kind}" data-kat="${kat}" data-id="${id}" ${checked ? "checked" : ""}><span>${html}</span></label>`;
+  /* EOPO/IO dan marker tetap tanda cek (masukan #14); pilihan lain tampil sebagai on/off. */
+  const box = kind === "eopo" || kind === "marker" ? "keep-box" : "";
+  return `<label class="opsi${checked ? " on" : ""}${extra ? " " + extra : ""}"><input type="checkbox" class="${box}" data-kind="${kind}" data-kat="${kat}" data-id="${id}" ${checked ? "checked" : ""}><span>${html}</span></label>`;
 }
 function cellName(k, i, r, th) {
   const boleh = STRAT.filter(s => k.strategi.includes(s.id) || r.strategi[s.id]);
   return `<div class="wpname">${i + 1}. ${esc(fill(k.nama_kegiatan, th))}</div>` +
-    `<div class="sublbl">Strategi:</div><div class="opsi-daftar">` +
+    `<div class="sublbl">Strategi:</div><div class="opsi-daftar baris">` +
     boleh.map(s => opsi("strategi", k.id, s.id, !!r.strategi[s.id], esc(s.label))).join("") + `</div>` +
     (ids(r.strategi).length ? "" : `<div class="peringatan">Pilih minimal satu strategi.</div>`);
 }
